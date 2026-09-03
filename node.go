@@ -157,6 +157,9 @@ func (n *node) _findRoute(meth, path string) (*node, *routeHandler, int) {
 			if handler != nil {
 				return node, handler, wildcardLen
 			}
+			if node != nil && found == nil {
+				found = node
+			}
 		} else if n.colon.handlerMap != nil {
 			if handler := n.colon.handlerMap.Get(meth); handler != nil {
 				return n.colon, handler, 0
