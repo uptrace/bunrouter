@@ -26,8 +26,8 @@ func New(opts ...Option) *Router {
 		},
 	}
 
-	r.Group.router = r
-	r.config.group = &r.Group
+	r.router = r
+	r.group = &r.Group
 	r.methodNotAllowedHandler = methodNotAllowedHandler
 
 	for _, opt := range opts {
