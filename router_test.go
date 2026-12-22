@@ -1052,3 +1052,39 @@ func TestConflictingPlainAndWilcardRoutes(t *testing.T) {
 func dummyHandler(w http.ResponseWriter, req Request) error {
 	return nil
 }
+
+func TestNULSegment(t *testing.T) {
+	router := New()
+	router.GET("/users/:id", func(w http.ResponseWriter, req Request) error {
+		_, err := w.Write([]byte(req.Param("id")))
+		return err
+	})
+	router.GET("/users/:id/posts/:pid", func(w http.ResponseWriter, req Request) error {
+		_, err := w.Write([]byte(req.Param("id") + "," + req.Param("pid")))
+		return err
+	})
+	router.GET("/files/*path", func(w http.ResponseWriter, req Request) error {
+		_, err := w.Write([]byte(req.Param("path")))
+		return err
+	})
+
+	tests := []struct {
+		path string
+		body string
+	}{
+		{"/users/%00", "\x00"},
+		{"/users/%00/posts/2", "\x00,2"},
+		{"/users/1/posts/%00", "1,\x00"},
+		{"/files/%00", "\x00"},
+	}
+	for _, test := range tests {
+		w := httptest.NewRecorder()
+		req, err := http.NewRequest(http.MethodGet, test.path, nil)
+		require.NoError(t, err)
+		require.NotPanics(t, func() {
+			router.ServeHTTP(w, req)
+		}, test.path)
+		require.Equal(t, http.StatusOK, w.Code, test.path)
+		require.Equal(t, test.body, w.Body.String(), test.path)
+	}
+}
