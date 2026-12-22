@@ -125,7 +125,11 @@ func (n *node) findRoute(meth, path string) (*node, *routeHandler, int) {
 func (n *node) _findRoute(meth, path string) (*node, *routeHandler, int) {
 	var found *node
 
-	if firstChar := path[0]; firstChar >= n.index.minChar && firstChar <= n.index.maxChar {
+	// A node without static children has an empty index table and zero
+	// minChar/maxChar, so check the table before using it. Otherwise a path
+	// starting with a NUL byte passes the range check and panics.
+	if firstChar := path[0]; len(n.index.table) > 0 &&
+		firstChar >= n.index.minChar && firstChar <= n.index.maxChar {
 		if i := n.index.table[firstChar-n.index.minChar]; i != 0 {
 			childNode := n.nodes[i-1]
 
