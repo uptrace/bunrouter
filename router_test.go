@@ -3,10 +3,12 @@ package bunrouter
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -161,8 +163,8 @@ func testRedirect(t *testing.T) {
 	router := New()
 	expectedCodeMap := map[string]int{
 		"GET":  http.StatusMovedPermanently,
-		"POST": http.StatusMovedPermanently,
-		"PUT":  http.StatusMovedPermanently,
+		"POST": http.StatusPermanentRedirect,
+		"PUT":  http.StatusPermanentRedirect,
 	}
 
 	router.GET("/slash/", redirHandler)
@@ -718,7 +720,7 @@ func TestMethodNotAllowedFallthrough(t *testing.T) {
 
 	// 404 cases
 	checkRoute("GET", "/abc", "", "", http.StatusNotFound, map[string]string{})
-	checkRoute("OPTIONS", "/apple", "", "", http.StatusMovedPermanently, map[string]string{})
+	checkRoute("OPTIONS", "/apple", "", "", http.StatusPermanentRedirect, map[string]string{})
 }
 
 func TestWildcardNode(t *testing.T) {
@@ -1051,4 +1053,30 @@ func TestConflictingPlainAndWilcardRoutes(t *testing.T) {
 
 func dummyHandler(w http.ResponseWriter, req Request) error {
 	return nil
+}
+
+func TestPostRedirectPreservesBody(t *testing.T) {
+	router := New()
+	echo := func(w http.ResponseWriter, req Request) error {
+		_, err := io.Copy(w, req.Body)
+		return err
+	}
+	router.POST("/slash/", echo)
+	router.POST("/noslash", echo)
+	server := httptest.NewServer(router)
+	defer server.Close()
+
+	for _, path := range []string{"/slash", "/noslash/"} {
+		t.Run(path, func(t *testing.T) {
+			resp, err := server.Client().Post(server.URL+path, "text/plain", strings.NewReader("payload"))
+			require.NoError(t, err)
+			defer resp.Body.Close()
+
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			require.Equal(t, http.MethodPost, resp.Request.Method)
+			require.Equal(t, "payload", string(body))
+		})
+	}
 }
