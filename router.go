@@ -160,7 +160,12 @@ func redirectHandler(newPath string) HandlerFunc {
 			RawQuery: req.URL.RawQuery,
 			Fragment: req.URL.Fragment,
 		}
-		http.Redirect(w, req.Request, newURL.String(), http.StatusMovedPermanently)
+		// Clients may follow a 301 with GET and discard the request body.
+		status := http.StatusMovedPermanently
+		if req.Method != http.MethodGet && req.Method != http.MethodHead {
+			status = http.StatusPermanentRedirect
+		}
+		http.Redirect(w, req.Request, newURL.String(), status)
 		return nil
 	}
 }

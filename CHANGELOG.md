@@ -1,3 +1,9 @@
+## Unreleased
+
+### Bug Fixes
+
+* **router:** use 308 for path redirects on methods other than GET and HEAD so clients preserve the method and request body.
+
 ## [1.0.23](https://github.com/uptrace/bunrouter/compare/v1.0.22...v1.0.23) (2025-03-19)
 
 
